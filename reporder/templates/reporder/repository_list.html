@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 mt-4">
+    <h2>Repositories</h2>
+    {% if is_tech_lead %}
+        <a href="{% url 'reporder:repo_create' %}" class="btn btn-primary"><i class="fas fa-plus"></i> Add Repository</a>
+    {% endif %}
+</div>
+
+{% if repositories %}
+<div class="list-group">
+    {% for repo in repositories %}
+    <div class="list-group-item d-flex justify-content-between align-items-center">
+        <div>
+            <h5 class="mb-1"><a href="{% url 'reporder:repo_detail' repo.pk %}" class="text-decoration-none">{{ repo.name }}</a></h5>
+            <small class="text-muted"><a href="{{ repo.url }}" target="_blank" rel="noopener noreferrer">{{ repo.url }}</a></small>
+        </div>
+        <div>
+            <a href="{% url 'reporder:repo_detail' repo.pk %}" class="btn btn-sm btn-outline-primary">View Queue</a>
+            {% if is_tech_lead %}
+                <a href="{% url 'reporder:repo_update' repo.pk %}" class="btn btn-sm btn-outline-secondary">Edit</a>
+                <a href="{% url 'reporder:repo_delete' repo.pk %}" class="btn btn-sm btn-outline-danger">Delete</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="alert alert-info">No repositories found.</div>
+{% endif %}
+{% endblock %}

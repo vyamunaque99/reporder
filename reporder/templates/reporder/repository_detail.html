@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="mt-4 mb-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'reporder:repo_list' %}">Repositories</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ object.name }}</li>
+        </ol>
+    </nav>
+    
+    <h2>{{ object.name }}</h2>
+    <p><a href="{{ object.url }}" target="_blank">{{ object.url }}</a></p>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card shadow-sm">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                <h4 class="mb-0">Developer Queue</h4>
+                <div>
+                    {% if is_in_queue %}
+                        <form action="{% url 'reporder:repo_leave' object.pk %}" method="post" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger btn-sm">Leave Queue</button>
+                        </form>
+                    {% else %}
+                        <form action="{% url 'reporder:repo_join' object.pk %}" method="post" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-success btn-sm">Join Queue</button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="card-body p-2" id="queue-list" data-url="{% url 'reporder:repo_reorder' object.pk %}">
+                {% if queue %}
+                    {% for item in queue %}
+                        <div class="queue-item {% if forloop.first %}active-developer{% endif %} {% if is_tech_lead %}draggable{% endif %}" data-id="{{ item.id }}">
+                            <div>
+                                <strong>{{ forloop.counter }}. {{ item.user.username }}</strong>
+                                {% if forloop.first %}
+                                    <span class="badge bg-success ms-2">Currently Developing</span>
+                                {% else %}
+                                    <span class="badge bg-secondary ms-2">Waiting</span>
+                                {% endif %}
+                            </div>
+                            {% if item.user == request.user %}
+                                <form action="{% url 'reporder:repo_leave' object.pk %}" method="post" class="m-0">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="fas fa-times"></i></button>
+                                </form>
+                            {% elif is_tech_lead %}
+                                <i class="fas fa-grip-vertical text-muted"></i>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="p-3 text-center text-muted">The queue is currently empty.</div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        {% if is_tech_lead %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle"></i> <strong>Tech Lead Mode</strong><br>
+            You can drag and drop developers in the queue to reorder their priorities.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+{% if is_tech_lead and queue %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var el = document.getElementById('queue-list');
+    var sortable = Sortable.create(el, {
+        animation: 150,
+        handle: '.draggable',
+        onEnd: function (evt) {
+            var itemEls = el.querySelectorAll('.queue-item');
+            var order = [];
+            itemEls.forEach(function(item) {
+                order.push(item.getAttribute('data-id'));
+            });
+
+            // Send ajax request to update order
+            fetch(el.getAttribute('data-url'), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': '{{ csrf_token }}'
+                },
+                body: JSON.stringify({'order': order})
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    // Quick reload to update the badges correctly
+                    window.location.reload();
+                } else {
+                    alert('Error reordering queue');
+                }
+            });
+        }
+    });
+});
+</script>
+{% endif %}
+{% endblock %}
